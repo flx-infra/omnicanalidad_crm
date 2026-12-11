@@ -12,7 +12,7 @@ services:
       TZ: ${TZ:-America/Argentina/Buenos_Aires}
       PORT: 6001
       NODE_ENV: ${NODE_ENV:-production}
-      BACKEND_URL: ${BACKEND_URL:-http://10.250.0.68:6011}
+      BACKEND_URL: ${BACKEND_URL:-http://10.250.0.68:6001}
       # CRM-773: origen PÚBLICO (HTTPS) de /uploads/public para las imágenes de los emails. Vacío =
       # cae a BACKEND_URL, que acá es interno: los mails salen sin imágenes y la UI lo avisa.
       PUBLIC_ASSET_BASE_URL: ${PUBLIC_ASSET_BASE_URL:-}
@@ -103,7 +103,7 @@ services:
       - redis
 
     ports:
-      - "6011:6011"
+      - "6001:6001"
     volumes:
       # CRM-413: `backend_crm_documents` se monta ANIDADO dentro de `/app/uploads`; un tar de `backend_uploads`
       # NO lo incluye: el backup archiva los dos por separado (docs/runbooks/uploads-backup.md).
@@ -137,7 +137,7 @@ services:
         - "traefik.http.routers.${SERVICE_NAME}-https.entrypoints=https"
         - "traefik.http.routers.${SERVICE_NAME}-https.tls=true"
         - "traefik.http.routers.${SERVICE_NAME}-https.tls.certresolver=myresolver"
-        - "traefik.http.services.${SERVICE_NAME}.loadbalancer.server.port=6011"
+        - "traefik.http.services.${SERVICE_NAME}.loadbalancer.server.port=6001"
       restart_policy:
         condition: on-failure
         max_attempts: 3
@@ -159,7 +159,7 @@ services:
     image: fabreguesm/omnicanalidad-frontend-staging:1.0.7
     command: ["nginx", "-g", "daemon off;"]
     environment:
-      REACT_APP_API_URL: ${REACT_APP_API_URL:-http://localhost:6011/api}
+      REACT_APP_API_URL: ${REACT_APP_API_URL:-http://localhost:6001/api}
       REACT_APP_SHOW_WORKFLOWS: ${REACT_APP_SHOW_WORKFLOWS:-true}
       REACT_APP_SHOW_RULES_BANNER: ${REACT_APP_SHOW_RULES_BANNER:-false}
       REACT_APP_SHOW_CRM: ${REACT_APP_SHOW_CRM:-true}
@@ -212,7 +212,7 @@ services:
       NODE_ENV: ${NODE_ENV:-production}
       # CRM-336: zona horaria del proceso → los cron de hora fija disparan en hora Argentina
       TZ: ${TZ:-America/Argentina/Buenos_Aires}
-      BACKEND_URL: ${BACKEND_URL:-http://10.250.0.68:6011}
+      BACKEND_URL: ${BACKEND_URL:-http://10.250.0.68:6001}
       # CRM-773: origen público de las imágenes de los emails (las campañas también salen desde el worker)
       PUBLIC_ASSET_BASE_URL: ${PUBLIC_ASSET_BASE_URL:-}
 
