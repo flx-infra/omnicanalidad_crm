@@ -1,47 +1,68 @@
 version: '3.8'
 
+# Stack de producción 1.0.126 — se despliega SIEMPRE con Swarm:
+#   docker stack deploy -c docker-compose.prod.yml <stack>
+# Sin `container_name`, `build` ni `restart` (Swarm los ignora): el reinicio lo gobierna `deploy.restart_policy`.
+
 services:
   backend:
-    image: fabreguesm/omnicanalidad-backend-staging:1.0.6
-    # fabreguesm/omnicanalidad-backend-staging:1.6.5
-    restart: unless-stopped
+    image: fabreguesm/omnicanalidad-backend-staging:1.0.7
     environment:
-      TZ: America/Argentina/Buenos_Aires
-      PORT: 6001
+      # Server
+      TZ: ${TZ:-America/Argentina/Buenos_Aires}
+      PORT: 6011
       NODE_ENV: ${NODE_ENV:-production}
-      BACKEND_URL: ${BACKEND_URL:-http://10.250.0.98:6001}
+      BACKEND_URL: ${BACKEND_URL:-http://10.250.0.68:6011}
+      # CRM-773: origen PÚBLICO (HTTPS) de /uploads/public para las imágenes de los emails. Vacío =
+      # cae a BACKEND_URL, que acá es interno: los mails salen sin imágenes y la UI lo avisa.
+      PUBLIC_ASSET_BASE_URL: ${PUBLIC_ASSET_BASE_URL:-}
+
+      # Database (Prisma: URL-encode de caracteres especiales en user/password: '#' -> '%23')
       DATABASE_URL: ${DATABASE_URL}
-      REDIS_URL: ${REDIS_URL:-redis://10.250.0.98:6381}
-      JWT_SECRET: ${JWT_SECRET:-change-this-secret-in-production}
-      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-24h}
+
+      # Authentication
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
       SALT_ROUNDS: ${SALT_ROUNDS:-10}
-      META_ACCESS_TOKEN: ${META_ACCESS_TOKEN}
+
+      # Meta API
       META_WEBHOOK_SECRET: ${META_WEBHOOK_SECRET}
-      WA_PHONE_NUMBER_ID: ${WA_PHONE_NUMBER_ID}
-      IG_PAGE_ID: ${IG_PAGE_ID}
-      META_API_DEMO_MODE: ${META_API_DEMO_MODE:-false}
-      FACEBOOK_PAGE_ACCESS_TOKEN: ${FACEBOOK_PAGE_ACCESS_TOKEN}
-      FACEBOOK_PAGE_ID: ${FACEBOOK_PAGE_ID}
-      FACEBOOK_WEBHOOK_SECRET: ${FACEBOOK_WEBHOOK_SECRET}
+      META_WEBHOOK_VERIFY_TOKEN: ${META_WEBHOOK_VERIFY_TOKEN}
+      # CRM-678: App Secret(s) que firman POST /api/webhooks/meta. Cargar META_APP_SECRET activa la
+      # validación de firma: el secret de cualquier otra app de Meta que postee acá va en META_APP_SECRETS.
+      META_APP_SECRET: ${META_APP_SECRET}
+      META_APP_SECRETS: ${META_APP_SECRETS:-}
+      # CRM-673: Embedded Signup de WhatsApp ("Conectar con Facebook"); también necesita META_APP_SECRET.
+      META_APP_ID: ${META_APP_ID}
+      META_EMBEDDED_SIGNUP_CONFIG_ID: ${META_EMBEDDED_SIGNUP_CONFIG_ID}
+      META_INSTAGRAM_CONFIG_ID: ${META_INSTAGRAM_CONFIG_ID}
+      META_INSTAGRAM_REDIRECT_URI: ${META_INSTAGRAM_REDIRECT_URI:-}
+      META_GRAPH_API_VERSION: ${META_GRAPH_API_VERSION:-v21.0}
+
+      # Provisión de campañas de email (cuenta padre de Mailjet; driver 'fake' salvo que valga 'live')
+      PROVIDER_PROVISIONING_DRIVER: ${PROVIDER_PROVISIONING_DRIVER}
+      # CRM-1043: identifica a este stack dentro de las cuentas padre de Mailjet/SendGrid (compartidas
+      # por todos los stacks). Cada subcuenta nueva se llama flx-<PROVIDER_TENANT_KEY>-c<companyId>.
+      # ^[a-z0-9]{2,16}$. Con el driver live, sin un valor valido se rechaza el alta de subcuentas.
+      PROVIDER_TENANT_KEY: ${PROVIDER_TENANT_KEY:-prueba}
+      MAILJET_PARENT_API_KEY: ${MAILJET_PARENT_API_KEY}
+      MAILJET_PARENT_API_SECRET: ${MAILJET_PARENT_API_SECRET}
+
+      # Dispatcher
       USE_DISPATCHER: ${USE_DISPATCHER:-false}
       DISPATCHER_URL: ${DISPATCHER_URL:-http://localhost:8081}
       DISPATCHER_API_KEY: ${DISPATCHER_API_KEY}
-      META_APP_SECRET: ${META_APP_SECRET}
-      AUTO_ASSIGN_ENABLED: ${AUTO_ASSIGN_ENABLED:-true}
-      MAX_CONVERSATIONS_PER_VENDOR: ${MAX_CONVERSATIONS_PER_VENDOR:-10}
-      REASSIGN_INACTIVE_AFTER_MINUTES: ${REASSIGN_INACTIVE_AFTER_MINUTES:-60}
-      ESCALATE_TO_MANAGER_AFTER_HOURS: ${ESCALATE_TO_MANAGER_AFTER_HOURS:-4}
-      AUTO_CLOSE_AFTER_DAYS: ${AUTO_CLOSE_AFTER_DAYS:-1}
-      AUTO_CLOSE_INPROGRESS_AFTER_DAYS: ${AUTO_CLOSE_INPROGRESS_AFTER_DAYS:-3}
-      AUTO_CLOSE_INPROGRESS_ENABLED: ${AUTO_CLOSE_INPROGRESS_ENABLED:-true}
-      WA_DEFAULT_TEMPLATE: ${WA_DEFAULT_TEMPLATE:-Conversacion Cerrada por expiracion 24 hs.}
-      RULES_ENGINE_VERSION: ${RULES_ENGINE_VERSION:-v1}
-      RULES_ENABLE_MULTIPLE_MATCHES: ${RULES_ENABLE_MULTIPLE_MATCHES:-false}
-      RULES_ENABLE_VALIDATION: ${RULES_ENABLE_VALIDATION:-true}
+
+      # Email
       EMAIL_POLL_INTERVAL_SECONDS: ${EMAIL_POLL_INTERVAL_SECONDS:-120}
       EMAIL_CREDENTIALS_ENCRYPTION_KEY: ${EMAIL_CREDENTIALS_ENCRYPTION_KEY}
+      # CRM-1046: per-stack data key (required) + transition-only legacy read (CRM-1051 removes it)
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY}
+      DATA_ENCRYPTION_KEY_ID: ${DATA_ENCRYPTION_KEY_ID}
+      DATA_ENCRYPTION_PREVIOUS_KEYS: ${DATA_ENCRYPTION_PREVIOUS_KEYS:-}
+      LEGACY_EMAIL_ACCOUNTS_ENCRYPTION_SECRET: ${LEGACY_EMAIL_ACCOUNTS_ENCRYPTION_SECRET:-}
       EMAIL_MAX_FETCH_PER_POLL: ${EMAIL_MAX_FETCH_PER_POLL:-50}
-      SENDGRID_API_KEY: ${SENDGRID_API_KEY}
+
+      # ERP
       ERP_API_URL: ${ERP_API_URL:-http://10.250.0.68:5019}
       ERP_API_USERNAME: ${ERP_API_USERNAME}
       ERP_API_PASSWORD: ${ERP_API_PASSWORD}
@@ -51,40 +72,62 @@ services:
       ERP_API_DEVICE_VERSION: ${ERP_API_DEVICE_VERSION:-1.0.0}
       ERP_API_DEVICE_MANUFACTURER: ${ERP_API_DEVICE_MANUFACTURER:-Internal}
       ERP_API_TIMEOUT: ${ERP_API_TIMEOUT:-30000}
-      FRONTEND_URL: ${FRONTEND_URL:-http://10.250.0.98:6002}
-      LOG_LEVEL: ${LOG_LEVEL:-info}
-      EXTERNAL_API_KEY: ${EXTERNAL_API_KEY:-dev-external-key-change-in-production}
+
+      # Workflows y Scheduler
+      WORKFLOW_MAX_CONCURRENT: ${WORKFLOW_MAX_CONCURRENT:-10}
+      WORKFLOW_MAX_PER_COMPANY: ${WORKFLOW_MAX_PER_COMPANY:-5}
+      WORKFLOW_MAX_BATCH_CONVERSATIONS: ${WORKFLOW_MAX_BATCH_CONVERSATIONS:-500}
+      WORKFLOW_BATCH_CHUNK_SIZE: ${WORKFLOW_BATCH_CHUNK_SIZE:-5}
+
+      # Memory limits
+      NODE_OPTIONS: ${NODE_OPTIONS:---max-old-space-size=2048}
+
+      # Redis / BullMQ
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+
+      # Storage de archivos (CRM-413): explícita para que la ubicación no dependa de la estructura del build.
       UPLOADS_DIR: ${UPLOADS_DIR:-/app/uploads}
-      IG_ACCESS_TOKEN: ${IG_ACCESS_TOKEN}
-      PROVIDER_PROVISIONING_DRIVER: ${PROVIDER_PROVISIONING_DRIVER}
-      MAILJET_PARENT_API_KEY: ${MAILJET_PARENT_API_KEY}
-      MAILJET_PARENT_API_SECRET: ${MAILJET_PARENT_API_SECRET}
-      META_APP_SECRETS: ${META_APP_SECRETS:-}
-      META_APP_ID: ${META_APP_ID}
-      META_EMBEDDED_SIGNUP_CONFIG_ID: ${META_EMBEDDED_SIGNUP_CONFIG_ID}
-      META_GRAPH_API_VERSION: ${META_GRAPH_API_VERSION:-v21.0}
-      META_INSTAGRAM_CONFIG_ID: ${META_INSTAGRAM_CONFIG_ID}
+
+      FRONTEND_URL: ${FRONTEND_URL:-http://10.250.0.68:6012}
+
+      # CORS (CRM-498): una sola allowlist para REST y socket.io. Es el origen del SPA (host + puerto
+      # publicado del frontend o su dominio HTTPS), NO el del backend. Lista separada por comas.
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://10.250.0.68:6012}
+
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      EXTERNAL_API_KEY: ${EXTERNAL_API_KEY:?EXTERNAL_API_KEY is required}
+
     depends_on:
-      - redis-omnicanalidad
+      - redis
+
     ports:
-      - "6001:6001"
+      - "6011:6011"
     volumes:
+      # CRM-413: `backend_crm_documents` se monta ANIDADO dentro de `/app/uploads`; un tar de `backend_uploads`
+      # NO lo incluye: el backup archiva los dos por separado (docs/runbooks/uploads-backup.md).
+      # CRM-1158 (MT-22): cada tenant guarda sus archivos en `/app/uploads/<tenant>/<módulo>`. ANTES de levantar
+      # esta versión sobre una instancia con archivos: frenar backend y worker y correr
+      # `npm run db:move-tenant-uploads -- --tenant default --from /app/uploads --mode move`
+      # (docs/runbooks/tenant-uploads-move.md). El contenido de este volumen ya es el del módulo: no se traslada.
       - backend_uploads:/app/uploads
+      - backend_crm_documents:/app/uploads/default/crm_documents
       - backend_logs:/app/logs
     networks:
       - traefik
     healthcheck:
-      test: ["CMD", "node", "-e", "require('http').get('http://localhost:6001/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"]
+      test: ["CMD", "node", "-e", "require('http').get('http://localhost:6011/health', (r) => {process.exit(r.statusCode === 200 ? 0 : 1)})"]
       interval: 30s
       timeout: 10s
       retries: 5
-      start_period: 120s
+      # CRM-1096: the backend migrates (liquibase update) before it listens; keep in step with backend/Dockerfile.
+      start_period: 600s
     deploy:
       placement:
         constraints:
           - ${NODE}
       labels:
         - "traefik.enable=true"
+        - "traefik.docker.network=traefik"
         - "traefik.http.routers.${SERVICE_NAME}.entrypoints=web"
         - "traefik.http.routers.${SERVICE_NAME}.rule=Host(`${DOMAIN_NAME}`)"
         - "traefik.http.middlewares.${SERVICE_NAME}-http.redirectscheme.scheme=https"
@@ -92,7 +135,7 @@ services:
         - "traefik.http.routers.${SERVICE_NAME}-https.entrypoints=https"
         - "traefik.http.routers.${SERVICE_NAME}-https.tls=true"
         - "traefik.http.routers.${SERVICE_NAME}-https.tls.certresolver=myresolver"
-        - "traefik.http.services.${SERVICE_NAME}.loadbalancer.server.port=6001"           
+        - "traefik.http.services.${SERVICE_NAME}.loadbalancer.server.port=6011"
       restart_policy:
         condition: on-failure
         max_attempts: 3
@@ -100,21 +143,29 @@ services:
       driver: loki
       options:
         loki-url: ${LOKI_URL}
+        loki-batch-size: "100"
+        loki-retries: "2"
+        loki-max-backoff: "1s"
+        loki-timeout: "5s"
+        max-size: "50m"
+        max-file: "3"
 
+  # ============================================
+  # Frontend React Service
+  # ============================================
   frontend:
-    image: fabreguesm/omnicanalidad-frontend-staging:1.0.6
-    restart: unless-stopped
+    image: fabreguesm/omnicanalidad-frontend-staging:1.0.7
     command: ["nginx", "-g", "daemon off;"]
     environment:
-      REACT_APP_API_URL: ${REACT_APP_API_URL:-http://localhost:6002/api}
+      REACT_APP_API_URL: ${REACT_APP_API_URL:-http://localhost:6011/api}
       REACT_APP_SHOW_WORKFLOWS: ${REACT_APP_SHOW_WORKFLOWS:-true}
       REACT_APP_SHOW_RULES_BANNER: ${REACT_APP_SHOW_RULES_BANNER:-false}
       REACT_APP_SHOW_CRM: ${REACT_APP_SHOW_CRM:-true}
-      # Upstream interno para que nginx proxypasee /api/admin/queues (Bull Board)
-      # al backend manteniendo mismo origen que el SPA (necesario para el cookie auth).
-      BACKEND_INTERNAL_URL: ${BACKEND_INTERNAL_URL:-http://backend:6001}
+      # Upstream interno de los proxies de nginx con mismo origen que el SPA: /api/admin/queues (Bull Board)
+      # y /socket.io (CRM-498). Tiene que apuntar al puerto del backend de ESTE compose.
+      BACKEND_INTERNAL_URL: ${BACKEND_INTERNAL_URL:-http://backend:6011}
     ports:
-      - "${FRONTEND_PORT:-6002}:80"
+      - "${FRONTEND_PORT:-6012}:80"
     networks:
       - traefik
     depends_on:
@@ -130,13 +181,129 @@ services:
       driver: loki
       options:
         loki-url: ${LOKI_URL}
+        loki-batch-size: "100"
+        loki-retries: "2"
+        loki-max-backoff: "1s"
+        loki-timeout: "5s"
+        max-size: "50m"
+        max-file: "3"
 
-  redis-omnicanalidad:
+  # ============================================
+  # Worker BullMQ (workflows, reminders, email, sync ERP, notifications)
+  # ============================================
+  worker:
+    image: fabreguesm/omnicanalidad-backend-staging:1.0.7
+    command: ["node", "dist/workers/index.js"]
+    # CRM-336: detecta un worker COLGADO (no sólo un proceso vivo): el heartbeat en Redis tiene que ser < 2 min.
+    healthcheck:
+      test: ["CMD", "node", "-e", "const R=require('ioredis');const c=new R(process.env.REDIS_URL||'redis://redis:6379');c.get('workflow:worker:heartbeat').then(v=>{c.quit();process.exit(v&&Date.now()-Number(v)<120000?0:1)}).catch(()=>process.exit(1))"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    depends_on:
+      - redis
+    networks:
+      - traefik
+    environment:
+      # Server / runtime
+      NODE_ENV: ${NODE_ENV:-production}
+      # CRM-336: zona horaria del proceso → los cron de hora fija disparan en hora Argentina
+      TZ: ${TZ:-America/Argentina/Buenos_Aires}
+      BACKEND_URL: ${BACKEND_URL:-http://10.250.0.68:6011}
+      # CRM-773: origen público de las imágenes de los emails (las campañas también salen desde el worker)
+      PUBLIC_ASSET_BASE_URL: ${PUBLIC_ASSET_BASE_URL:-}
+
+      # Database
+      DATABASE_URL: ${DATABASE_URL}
+
+      # Redis / BullMQ
+      REDIS_URL: ${REDIS_URL:-redis://redis:6379}
+
+      # Auth (los services compartidos pueden necesitarlo)
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+
+      # Email (EmailInboundWorker → EmailPollingService.pollSingleAccount)
+      EMAIL_POLL_INTERVAL_SECONDS: ${EMAIL_POLL_INTERVAL_SECONDS:-120}
+      EMAIL_CREDENTIALS_ENCRYPTION_KEY: ${EMAIL_CREDENTIALS_ENCRYPTION_KEY}
+      # CRM-1046: per-stack data key (required) + transition-only legacy read (CRM-1051 removes it)
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY}
+      DATA_ENCRYPTION_KEY_ID: ${DATA_ENCRYPTION_KEY_ID}
+      DATA_ENCRYPTION_PREVIOUS_KEYS: ${DATA_ENCRYPTION_PREVIOUS_KEYS:-}
+      LEGACY_EMAIL_ACCOUNTS_ENCRYPTION_SECRET: ${LEGACY_EMAIL_ACCOUNTS_ENCRYPTION_SECRET:-}
+      EMAIL_MAX_FETCH_PER_POLL: ${EMAIL_MAX_FETCH_PER_POLL:-50}
+
+      # Meta / WhatsApp / Instagram (outbound actions desde WorkflowEventWorker)
+      META_WEBHOOK_SECRET: ${META_WEBHOOK_SECRET}
+      META_WEBHOOK_VERIFY_TOKEN: ${META_WEBHOOK_VERIFY_TOKEN}
+      META_APP_SECRET: ${META_APP_SECRET}
+      META_APP_SECRETS: ${META_APP_SECRETS:-}
+      META_APP_ID: ${META_APP_ID}
+      META_EMBEDDED_SIGNUP_CONFIG_ID: ${META_EMBEDDED_SIGNUP_CONFIG_ID}
+      META_INSTAGRAM_CONFIG_ID: ${META_INSTAGRAM_CONFIG_ID}
+      META_INSTAGRAM_REDIRECT_URI: ${META_INSTAGRAM_REDIRECT_URI:-}
+      META_GRAPH_API_VERSION: ${META_GRAPH_API_VERSION:-v21.0}
+
+      # Provisión de campañas de email (ProviderReplicationWorker → cuenta padre de Mailjet)
+      PROVIDER_PROVISIONING_DRIVER: ${PROVIDER_PROVISIONING_DRIVER}
+      # CRM-1043: identifica a este stack dentro de las cuentas padre de Mailjet/SendGrid.
+      # ^[a-z0-9]{2,16}$. Con el driver live, sin un valor valido se rechaza el alta de subcuentas.
+      PROVIDER_TENANT_KEY: ${PROVIDER_TENANT_KEY:-prueba}
+      MAILJET_PARENT_API_KEY: ${MAILJET_PARENT_API_KEY}
+      MAILJET_PARENT_API_SECRET: ${MAILJET_PARENT_API_SECRET}
+
+      # ERP (SyncWorker)
+      ERP_API_URL: ${ERP_API_URL:-http://10.250.0.68:5019}
+      ERP_API_USERNAME: ${ERP_API_USERNAME}
+      ERP_API_PASSWORD: ${ERP_API_PASSWORD}
+      ERP_API_DEVICE_UUID: ${ERP_API_DEVICE_UUID}
+      ERP_API_DEVICE_MODEL: ${ERP_API_DEVICE_MODEL:-Omnicanalidad}
+      ERP_API_DEVICE_PLATFORM: ${ERP_API_DEVICE_PLATFORM:-nodejs}
+      ERP_API_DEVICE_VERSION: ${ERP_API_DEVICE_VERSION:-1.0.0}
+      ERP_API_DEVICE_MANUFACTURER: ${ERP_API_DEVICE_MANUFACTURER:-Internal}
+      ERP_API_TIMEOUT: ${ERP_API_TIMEOUT:-30000}
+
+      # Workflow engine
+      WORKFLOW_MAX_CONCURRENT: ${WORKFLOW_MAX_CONCURRENT:-10}
+      WORKFLOW_MAX_PER_COMPANY: ${WORKFLOW_MAX_PER_COMPANY:-5}
+      # CRM-336: resiliencia de ejecución (reconcile periódico de cron, heartbeat, umbral backlog)
+      WORKFLOW_SCHEDULE_RECONCILE_MS: ${WORKFLOW_SCHEDULE_RECONCILE_MS:-300000}
+      WORKFLOW_HEARTBEAT_MS: ${WORKFLOW_HEARTBEAT_MS:-30000}
+      WORKFLOW_QUEUE_BACKLOG_THRESHOLD: ${WORKFLOW_QUEUE_BACKLOG_THRESHOLD:-1000}
+
+      # Memory / logging
+      NODE_OPTIONS: ${NODE_OPTIONS:---max-old-space-size=2048}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+
+      # Storage de archivos (CRM-413): mismo volumen y misma raíz que el backend.
+      UPLOADS_DIR: ${UPLOADS_DIR:-/app/uploads}
+    volumes:
+      - backend_uploads:/app/uploads
+      - backend_logs:/app/logs
+    deploy:
+      placement:
+        constraints:
+          - ${NODE}
+      restart_policy:
+        condition: on-failure
+        max_attempts: 3
+    logging:
+      driver: loki
+      options:
+        loki-url: ${LOKI_URL}
+        loki-batch-size: "100"
+        loki-retries: "2"
+        loki-max-backoff: "1s"
+        loki-timeout: "5s"
+        max-size: "50m"
+        max-file: "3"
+
+  # ============================================
+  # Redis (BullMQ + pub/sub)
+  # ============================================
+  redis:
     image: redis:7-alpine
-    restart: unless-stopped
     command: redis-server --appendonly yes
-    ports:
-      - "6381:6379"
     volumes:
       - redis_data:/data
     networks:
@@ -155,76 +322,17 @@ services:
         condition: on-failure
         max_attempts: 3
 
-  worker:
-    image: fabreguesm/omnicanalidad-backend-staging:1.0.6
-    restart: unless-stopped
-    command: ["node", "dist/workers/index.js"]
-    networks:
-      - traefik
-    healthcheck:
-      test: ["CMD", "node", "-e", "process.exit(0)"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 15s  
-    environment:
-      TZ: America/Argentina/Buenos_Aires
-      NODE_ENV: ${NODE_ENV:-production}
-      DATABASE_URL: ${DATABASE_URL}
-      REDIS_URL: ${REDIS_URL:-redis://10.250.0.98:6381}
-      JWT_SECRET: ${JWT_SECRET:-change-this-secret-in-production}
-      EMAIL_POLL_INTERVAL_SECONDS: ${EMAIL_POLL_INTERVAL_SECONDS:-120}
-      EMAIL_CREDENTIALS_ENCRYPTION_KEY: ${EMAIL_CREDENTIALS_ENCRYPTION_KEY}
-      EMAIL_MAX_FETCH_PER_POLL: ${EMAIL_MAX_FETCH_PER_POLL:-50}
-      META_ACCESS_TOKEN: ${META_ACCESS_TOKEN}
-      META_WEBHOOK_SECRET: ${META_WEBHOOK_SECRET}
-      WA_PHONE_NUMBER_ID: ${WA_PHONE_NUMBER_ID}
-      SENDGRID_API_KEY: ${SENDGRID_API_KEY}
-      ERP_API_URL: ${ERP_API_URL:-http://10.250.0.98:5019}
-      ERP_API_USERNAME: ${ERP_API_USERNAME}
-      ERP_API_PASSWORD: ${ERP_API_PASSWORD}
-      ERP_API_DEVICE_UUID: ${ERP_API_DEVICE_UUID}
-      ERP_API_DEVICE_MODEL: ${ERP_API_DEVICE_MODEL:-Omnicanalidad}
-      ERP_API_DEVICE_PLATFORM: ${ERP_API_DEVICE_PLATFORM:-nodejs}
-      ERP_API_DEVICE_VERSION: ${ERP_API_DEVICE_VERSION:-1.0.0}
-      ERP_API_DEVICE_MANUFACTURER: ${ERP_API_DEVICE_MANUFACTURER:-Internal}
-      ERP_API_TIMEOUT: ${ERP_API_TIMEOUT:-30000}
-      WORKFLOW_MAX_CONCURRENT: ${WORKFLOW_MAX_CONCURRENT:-10}
-      WORKFLOW_MAX_PER_COMPANY: ${WORKFLOW_MAX_PER_COMPANY:-5}
-      SCHEDULER_MAX_CONCURRENT: ${SCHEDULER_MAX_CONCURRENT:-2}
-      SCHEDULER_EXECUTION_TIMEOUT_MS: ${SCHEDULER_EXECUTION_TIMEOUT_MS:-600000}
-      NODE_OPTIONS: ${NODE_OPTIONS:---max-old-space-size=2048}
-      LOG_LEVEL: ${LOG_LEVEL:-info}
-      UPLOADS_DIR: ${UPLOADS_DIR:-/app/uploads}
-      IG_ACCESS_TOKEN: ${UPLOADS_DIR}
-      PROVIDER_PROVISIONING_DRIVER: ${PROVIDER_PROVISIONING_DRIVER}
-      MAILJET_PARENT_API_KEY: ${MAILJET_PARENT_API_KEY}
-      MAILJET_PARENT_API_SECRET: ${MAILJET_PARENT_API_SECRET}
-      META_GRAPH_API_VERSION: ${META_GRAPH_API_VERSION:-v21.0}
-      META_INSTAGRAM_CONFIG_ID: ${META_INSTAGRAM_CONFIG_ID}
-      META_APP_SECRETS: ${META_APP_SECRETS:-}
-      META_APP_ID: ${META_APP_ID}
-      META_EMBEDDED_SIGNUP_CONFIG_ID: ${META_EMBEDDED_SIGNUP_CONFIG_ID}
-    volumes:
-      - backend_uploads:/app/uploads
-      - backend_logs:/app/logs
-    deploy:
-      placement:
-        constraints:
-          - ${NODE}
-      restart_policy:
-        condition: on-failure
-        max_attempts: 3
-    logging:
-      driver: loki
-      options:
-        loki-url: ${LOKI_URL}
-
+# ============================================
+# Networks
+# ============================================
 networks:
   traefik:
-    name: traefik-network
+    name: traefik
     external: true
 
+# ============================================
+# Volumes
+# ============================================
 volumes:
   backend_uploads:
     name: omnicanalidad-backend-uploads
@@ -233,4 +341,4 @@ volumes:
   backend_logs:
     name: omnicanalidad-backend-logs
   redis_data:
-    name: omnicanalidad-redis-data-omnicanalidad
+    name: omnicanalidad-redis-data
