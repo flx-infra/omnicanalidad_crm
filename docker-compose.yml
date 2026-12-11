@@ -17,6 +17,8 @@ services:
       # cae a BACKEND_URL, que acá es interno: los mails salen sin imágenes y la UI lo avisa.
       PUBLIC_ASSET_BASE_URL: ${PUBLIC_ASSET_BASE_URL:-}
 
+      LIQUIBASE_JDBC_PARAMS: ${LIQUIBASE_JDBC_PARAMS:-}
+
       # Database (Prisma: URL-encode de caracteres especiales en user/password: '#' -> '%23')
       DATABASE_URL: ${DATABASE_URL}
 
