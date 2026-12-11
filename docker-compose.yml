@@ -10,7 +10,7 @@ services:
     environment:
       # Server
       TZ: ${TZ:-America/Argentina/Buenos_Aires}
-      PORT: 6011
+      PORT: 6001
       NODE_ENV: ${NODE_ENV:-production}
       BACKEND_URL: ${BACKEND_URL:-http://10.250.0.68:6011}
       # CRM-773: origen PÚBLICO (HTTPS) de /uploads/public para las imágenes de los emails. Vacío =
