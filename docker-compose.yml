@@ -12,7 +12,7 @@ services:
       TZ: ${TZ:-America/Argentina/Buenos_Aires}
       PORT: 6001
       NODE_ENV: ${NODE_ENV:-production}
-      BACKEND_URL: ${BACKEND_URL:-http://10.250.0.68:6001}
+      BACKEND_URL: ${BACKEND_URL:-http://10.250.0.98:6001}
       # CRM-773: origen PÚBLICO (HTTPS) de /uploads/public para las imágenes de los emails. Vacío =
       # cae a BACKEND_URL, que acá es interno: los mails salen sin imágenes y la UI lo avisa.
       PUBLIC_ASSET_BASE_URL: ${PUBLIC_ASSET_BASE_URL:-}
@@ -65,7 +65,7 @@ services:
       EMAIL_MAX_FETCH_PER_POLL: ${EMAIL_MAX_FETCH_PER_POLL:-50}
 
       # ERP
-      ERP_API_URL: ${ERP_API_URL:-http://10.250.0.68:5019}
+      ERP_API_URL: ${ERP_API_URL:-http://10.250.0.98:5019}
       ERP_API_USERNAME: ${ERP_API_USERNAME}
       ERP_API_PASSWORD: ${ERP_API_PASSWORD}
       ERP_API_DEVICE_UUID: ${ERP_API_DEVICE_UUID}
@@ -90,14 +90,14 @@ services:
       # Storage de archivos (CRM-413): explícita para que la ubicación no dependa de la estructura del build.
       UPLOADS_DIR: ${UPLOADS_DIR:-/app/uploads}
 
-      FRONTEND_URL: ${FRONTEND_URL:-http://10.250.0.68:6012}
+      FRONTEND_URL: ${FRONTEND_URL:-http://10.250.0.98:6012}
 
       # CORS (CRM-498): una sola allowlist para REST y socket.io. Es el origen del SPA (host + puerto
       # publicado del frontend o su dominio HTTPS), NO el del backend. Lista separada por comas.
-      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://10.250.0.68:6012}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://10.250.0.98:6012}
 
       LOG_LEVEL: ${LOG_LEVEL:-info}
-      EXTERNAL_API_KEY: ${EXTERNAL_API_KEY:?EXTERNAL_API_KEY is required}
+      EXTERNAL_API_KEY: ${EXTERNAL_API_KEY}
 
     depends_on:
       - redis
@@ -223,7 +223,7 @@ services:
       REDIS_URL: ${REDIS_URL:-redis://redis:6379}
 
       # Auth (los services compartidos pueden necesitarlo)
-      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      JWT_SECRET: ${JWT_SECRET}
 
       # Email (EmailInboundWorker → EmailPollingService.pollSingleAccount)
       EMAIL_POLL_INTERVAL_SECONDS: ${EMAIL_POLL_INTERVAL_SECONDS:-120}
@@ -280,7 +280,7 @@ services:
       # Storage de archivos (CRM-413): mismo volumen y misma raíz que el backend.
       UPLOADS_DIR: ${UPLOADS_DIR:-/app/uploads}
 
-      EXTERNAL_API_KEY: ${EXTERNAL_API_KEY:?EXTERNAL_API_KEY is required}
+      EXTERNAL_API_KEY: ${EXTERNAL_API_KEY}
     volumes:
       - backend_uploads:/app/uploads
       - backend_logs:/app/logs
