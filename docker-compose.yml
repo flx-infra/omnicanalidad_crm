@@ -279,6 +279,8 @@ services:
 
       # Storage de archivos (CRM-413): mismo volumen y misma raíz que el backend.
       UPLOADS_DIR: ${UPLOADS_DIR:-/app/uploads}
+
+      EXTERNAL_API_KEY: ${EXTERNAL_API_KEY:?EXTERNAL_API_KEY is required}
     volumes:
       - backend_uploads:/app/uploads
       - backend_logs:/app/logs
