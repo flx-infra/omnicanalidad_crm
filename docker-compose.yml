@@ -212,7 +212,7 @@ services:
       NODE_ENV: ${NODE_ENV:-production}
       # CRM-336: zona horaria del proceso → los cron de hora fija disparan en hora Argentina
       TZ: ${TZ:-America/Argentina/Buenos_Aires}
-      BACKEND_URL: ${BACKEND_URL:-http://10.250.0.68:6001}
+      BACKEND_URL: ${BACKEND_URL:-http://10.250.0.98:6001}
       # CRM-773: origen público de las imágenes de los emails (las campañas también salen desde el worker)
       PUBLIC_ASSET_BASE_URL: ${PUBLIC_ASSET_BASE_URL:-}
 
@@ -255,7 +255,7 @@ services:
       MAILJET_PARENT_API_SECRET: ${MAILJET_PARENT_API_SECRET}
 
       # ERP (SyncWorker)
-      ERP_API_URL: ${ERP_API_URL:-http://10.250.0.68:5019}
+      ERP_API_URL: ${ERP_API_URL:-http://10.250.0.98:5019}
       ERP_API_USERNAME: ${ERP_API_USERNAME}
       ERP_API_PASSWORD: ${ERP_API_PASSWORD}
       ERP_API_DEVICE_UUID: ${ERP_API_DEVICE_UUID}
